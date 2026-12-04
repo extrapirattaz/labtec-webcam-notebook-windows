@@ -3,7 +3,7 @@
 //   zcgrab info                 USB descriptors + sensor detection
 //   zcgrab diag                 full sensor probe + PAS202B register read-back
 //   zcgrab snap <file.jpg> [n]  save the n-th frame (default 30) and print the frame rate
-//   zcgrab ae [preset] [target] trace the auto exposure for 20 s (preset 0 Sombre, 1 Ultra lumineux;
+//   zcgrab ae [preset] [target] trace the auto exposure for 20 s (preset 0 Sombre, 1 Claire;
 //                               target = hex bridge AE target, bridge AE alone)
 //   zcgrab exp <dir>            frame time / digital gain sweep, one JPEG per step in <dir>
 // Every command needs administrator rights: the USB device is only open to the system and the

@@ -41,8 +41,20 @@ using Microsoft::WRL::Make;
 using Microsoft::WRL::RuntimeClass;
 using Microsoft::WRL::RuntimeClassFlags;
 
-// {DB6A484C-8D6F-46C5-B183-E7DC3D07EE62}
-static const GUID CLSID_LabtecVcam = {0xdb6a484c, 0x8d6f, 0x46c5, {0xb1, 0x83, 0xe7, 0xdc, 0x3d, 0x07, 0xee, 0x62}};
+// Two virtual cameras share the physical webcam, each with its own fixed exposure preset.
+struct CameraClass {
+    GUID clsid;
+    const wchar_t* key;  // HKLM\Software\Classes\CLSID\...
+    int preset;          // ZcSettings::preset
+};
+static const CameraClass kCameras[] = {
+    // "Labtec Webcam - Sombre" (same class id as version 1.0.0)
+    {{0xdb6a484c, 0x8d6f, 0x46c5, {0xb1, 0x83, 0xe7, 0xdc, 0x3d, 0x07, 0xee, 0x62}},
+     L"Software\\Classes\\CLSID\\{DB6A484C-8D6F-46C5-B183-E7DC3D07EE62}", 0},
+    // "Labtec Webcam - Claire"
+    {{0xdb713261, 0x0b71, 0x4bd3, {0x80, 0xe8, 0x15, 0x5d, 0xb4, 0x35, 0xab, 0x90}},
+     L"Software\\Classes\\CLSID\\{DB713261-0B71-4BD3-80E8-155DB435AB90}", 1},
+};
 static HMODULE g_module;
 
 #define RETURN_IF_FAILED(x) do { HRESULT hr_ = (x); if (FAILED(hr_)) return hr_; } while (0)
@@ -61,9 +73,6 @@ const ProcAmp kProcAmps[] = {
     {KSPROPERTY_VIDEOPROCAMP_GAMMA, 1, 6, 4},
     {KSPROPERTY_VIDEOPROCAMP_SHARPNESS, 0, 3, 2},
     {KSPROPERTY_VIDEOPROCAMP_POWERLINE_FREQUENCY, 0, 2, 1},
-    // Preset: 0 = Sombre (contrasted look), 1 = Ultra lumineux. Shown by apps as
-    // "Backlight compensation" / "Compensation de contre-jour", the standard control closest in meaning.
-    {KSPROPERTY_VIDEOPROCAMP_BACKLIGHT_COMPENSATION, 0, 1, 0},
 };
 
 int* Field(ZcSettings& s, ULONG id) {
@@ -72,7 +81,6 @@ int* Field(ZcSettings& s, ULONG id) {
         case KSPROPERTY_VIDEOPROCAMP_CONTRAST: return &s.contrast;
         case KSPROPERTY_VIDEOPROCAMP_GAMMA: return &s.gamma;
         case KSPROPERTY_VIDEOPROCAMP_SHARPNESS: return &s.sharpness;
-        case KSPROPERTY_VIDEOPROCAMP_BACKLIGHT_COMPENSATION: return &s.preset;
         default: return &s.lightFreq;
     }
 }
@@ -315,7 +323,7 @@ private:
 class MediaSource : public RuntimeClass<RuntimeClassFlags<ClassicCom>, ChainInterfaces<IMFMediaSourceEx, IMFMediaSource, IMFMediaEventGenerator>,
                                         IMFAttributes, IMFGetService, IKsControl, IMFSampleAllocatorControl> {
 public:
-    HRESULT RuntimeClassInitialize(IMFAttributes* from) {
+    HRESULT RuntimeClassInitialize(IMFAttributes* from, int preset) {
         RETURN_IF_FAILED(MFCreateAttributes(&attrs_, 4));
         if (from) RETURN_IF_FAILED(from->CopyAllItems(attrs_.Get()));
         ComPtr<IMFSensorProfileCollection> profiles;
@@ -325,7 +333,7 @@ public:
             SUCCEEDED(legacy->AddProfileFilter(0, L"((RES==;FRT<=30,1;SUT==))")) && SUCCEEDED(profiles->AddProfile(legacy.Get())))
             attrs_->SetUnknown(MF_DEVICEMFT_SENSORPROFILE_COLLECTION, profiles.Get());
 
-        frames_ = std::make_shared<FrameProvider>();
+        frames_ = std::make_shared<FrameProvider>(preset);
         RETURN_IF_FAILED(Microsoft::WRL::MakeAndInitialize<MediaStream>(&stream_, this, frames_));
         ComPtr<IMFStreamDescriptor> sd;
         RETURN_IF_FAILED(stream_->GetStreamDescriptor(&sd));
@@ -454,14 +462,15 @@ private:
 
 class Activator : public RuntimeClass<RuntimeClassFlags<ClassicCom>, ChainInterfaces<IMFActivate, IMFAttributes>> {
 public:
-    HRESULT RuntimeClassInitialize() {
+    HRESULT RuntimeClassInitialize(const CameraClass* cam) {
+        cam_ = cam;
         RETURN_IF_FAILED(MFCreateAttributes(&attrs_, 4));
         attrs_->SetUINT32(MF_VIRTUALCAMERA_PROVIDE_ASSOCIATED_CAMERA_SOURCES, 1);
-        return attrs_->SetGUID(MFT_TRANSFORM_CLSID_Attribute, CLSID_LabtecVcam);
+        return attrs_->SetGUID(MFT_TRANSFORM_CLSID_Attribute, cam->clsid);
     }
     STDMETHODIMP ActivateObject(REFIID riid, void** ppv) override {
         std::lock_guard<std::mutex> lk(m_);
-        if (!source_) RETURN_IF_FAILED(Microsoft::WRL::MakeAndInitialize<MediaSource>(&source_, attrs_.Get()));
+        if (!source_) RETURN_IF_FAILED(Microsoft::WRL::MakeAndInitialize<MediaSource>(&source_, attrs_.Get(), cam_->preset));
         return source_.CopyTo(riid, ppv);
     }
     STDMETHODIMP ShutdownObject() override { return S_OK; }
@@ -474,6 +483,7 @@ public:
 
 private:
     std::mutex m_;
+    const CameraClass* cam_ = nullptr;
     ComPtr<IMFAttributes> attrs_;
     ComPtr<MediaSource> source_;
 };
@@ -482,10 +492,11 @@ private:
 
 class Factory : public RuntimeClass<RuntimeClassFlags<ClassicCom>, IClassFactory> {
 public:
+    explicit Factory(const CameraClass* cam) : cam_(cam) {}
     STDMETHODIMP CreateInstance(IUnknown* outer, REFIID riid, void** ppv) override {
         if (outer) return CLASS_E_NOAGGREGATION;
         ComPtr<Activator> a;
-        RETURN_IF_FAILED(Microsoft::WRL::MakeAndInitialize<Activator>(&a));
+        RETURN_IF_FAILED(Microsoft::WRL::MakeAndInitialize<Activator>(&a, cam_));
         return a.CopyTo(riid, ppv);
     }
     STDMETHODIMP LockServer(BOOL lock) override {
@@ -493,6 +504,9 @@ public:
         lock ? mod.IncrementObjectCount() : mod.DecrementObjectCount();
         return S_OK;
     }
+
+private:
+    const CameraClass* cam_;
 };
 
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
@@ -510,29 +524,37 @@ STDAPI DllCanUnloadNow() {
 STDAPI DllGetClassObject(REFCLSID clsid, REFIID riid, void** ppv) {
     if (!ppv) return E_POINTER;
     *ppv = nullptr;
-    if (clsid != CLSID_LabtecVcam) return CLASS_E_CLASSNOTAVAILABLE;
-    auto f = Make<Factory>();
-    return f ? f.CopyTo(riid, ppv) : E_OUTOFMEMORY;
+    for (const auto& cam : kCameras) {
+        if (clsid != cam.clsid) continue;
+        auto f = Make<Factory>(&cam);
+        return f ? f.CopyTo(riid, ppv) : E_OUTOFMEMORY;
+    }
+    return CLASS_E_CLASSNOTAVAILABLE;
 }
 
-// The Frame Server is a service: the class must be registered machine-wide (HKLM).
-static const wchar_t kClsidKey[] = L"Software\\Classes\\CLSID\\{DB6A484C-8D6F-46C5-B183-E7DC3D07EE62}";
-
+// The Frame Server is a service: the classes must be registered machine-wide (HKLM).
 STDAPI DllRegisterServer() {
     wchar_t path[MAX_PATH];
     if (!GetModuleFileNameW(g_module, path, MAX_PATH)) return HRESULT_FROM_WIN32(GetLastError());
-    HKEY k;
-    std::wstring key = std::wstring(kClsidKey) + L"\\InprocServer32";
-    LSTATUS st = RegCreateKeyExW(HKEY_LOCAL_MACHINE, key.c_str(), 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr);
-    if (st != ERROR_SUCCESS) return HRESULT_FROM_WIN32(st);
-    RegSetValueExW(k, nullptr, 0, REG_SZ, reinterpret_cast<const BYTE*>(path), static_cast<DWORD>((wcslen(path) + 1) * 2));
     static const wchar_t both[] = L"Both";
-    st = RegSetValueExW(k, L"ThreadingModel", 0, REG_SZ, reinterpret_cast<const BYTE*>(both), sizeof(both));
-    RegCloseKey(k);
-    return HRESULT_FROM_WIN32(st);
+    for (const auto& cam : kCameras) {
+        HKEY k;
+        const std::wstring key = std::wstring(cam.key) + L"\\InprocServer32";
+        LSTATUS st = RegCreateKeyExW(HKEY_LOCAL_MACHINE, key.c_str(), 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr);
+        if (st != ERROR_SUCCESS) return HRESULT_FROM_WIN32(st);
+        st = RegSetValueExW(k, nullptr, 0, REG_SZ, reinterpret_cast<const BYTE*>(path), static_cast<DWORD>((wcslen(path) + 1) * 2));
+        if (st == ERROR_SUCCESS) st = RegSetValueExW(k, L"ThreadingModel", 0, REG_SZ, reinterpret_cast<const BYTE*>(both), sizeof(both));
+        RegCloseKey(k);
+        if (st != ERROR_SUCCESS) return HRESULT_FROM_WIN32(st);
+    }
+    return S_OK;
 }
 
 STDAPI DllUnregisterServer() {
-    LSTATUS st = RegDeleteTreeW(HKEY_LOCAL_MACHINE, kClsidKey);
-    return st == ERROR_FILE_NOT_FOUND ? S_OK : HRESULT_FROM_WIN32(st);
+    HRESULT hr = S_OK;
+    for (const auto& cam : kCameras) {
+        const LSTATUS st = RegDeleteTreeW(HKEY_LOCAL_MACHINE, cam.key);
+        if (st != ERROR_SUCCESS && st != ERROR_FILE_NOT_FOUND) hr = HRESULT_FROM_WIN32(st);
+    }
+    return hr;
 }

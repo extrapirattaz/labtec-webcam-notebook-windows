@@ -2,7 +2,12 @@
 
 Pilote libre pour la webcam **Labtec Webcam Notebook** (USB `046D:08AA`), qui n'a plus de pilote utilisable sur un Windows récent.
 
-Une fois installé, la webcam apparaît comme une caméra normale, sous le nom **« Labtec Webcam Notebook »**, dans toutes les applications : OBS, Teams, Zoom, Discord, navigateurs, appli Caméra, VTube Studio…
+Une fois installée, la webcam apparaît dans toutes les applications (OBS, Teams, Zoom, Discord, navigateurs, appli Caméra, VTube Studio…) sous la forme de **deux caméras**, qui filment avec la même webcam :
+
+| Caméra | Image |
+|---|---|
+| **Labtec Webcam - Sombre** | contrastée, plus sombre, avec un « effet » marqué |
+| **Labtec Webcam - Claire** | très lumineuse : tout est poussé au maximum, pour les pièces peu éclairées |
 
 - Pas de pilote 32 bits.
 - Pas besoin de désactiver l'antivirus, Secure Boot, l'intégrité de la mémoire ou la signature des pilotes.
@@ -28,57 +33,50 @@ Une fois installé, la webcam apparaît comme une caméra normale, sous le nom *
 ## Installation
 
 1. Branchez la webcam.
-2. Téléchargez l'archive de la dernière version (onglet **Releases**) et décompressez-la.
-3. Clic droit sur **`LabtecSetup.exe`** → *Exécuter en tant qu'administrateur*, ou en PowerShell administrateur :
+2. Dans l'onglet **Releases**, téléchargez **`LabtecWebcamNotebook-Setup-1.1.0.exe`** (un seul fichier).
+3. Double-cliquez dessus, acceptez la demande d'autorisation de Windows, puis cliquez sur **Installer**.
+4. Dans votre application, choisissez **Labtec Webcam - Sombre** ou **Labtec Webcam - Claire**.
 
-   ```powershell
-   .\LabtecSetup.exe install
-   ```
-
-4. Ouvrez votre application : choisissez la caméra **« Labtec Webcam Notebook »**.
+C'est tout. Le programme n'est pas signé par un certificat payant : au premier lancement, Windows SmartScreen peut afficher « Windows a protégé votre ordinateur ». Cliquez alors sur *Informations complémentaires*, puis sur *Exécuter quand même*.
 
 L'installation :
 - attache à la webcam le pilote **WinUSB de Microsoft**, déjà présent dans Windows et signé par Microsoft ;
-- copie les fichiers dans `C:\Program Files\Labtec Webcam Notebook\` ;
-- inscrit la caméra virtuelle Windows (API Media Foundation de Windows 11, `MFCreateVirtualCamera`) pour tous les utilisateurs.
+- place les fichiers dans `C:\Program Files\Labtec Webcam Notebook\` ;
+- crée les deux caméras virtuelles Windows (API Media Foundation de Windows 11, `MFCreateVirtualCamera`) pour tous les utilisateurs ;
+- ajoute « Labtec Webcam Notebook » à la liste *Paramètres → Applications*.
 
-Les exécutables ne sont pas signés par un certificat commercial : Windows SmartScreen peut afficher un avertissement au premier lancement (*Informations complémentaires → Exécuter quand même*).
+**Mise à jour depuis la 1.0.0** : lancez simplement le nouvel installateur. L'ancienne caméra unique « Labtec Webcam Notebook » est remplacée par les deux nouvelles.
 
 ### Désinstallation
 
+Au choix :
+- *Paramètres → Applications → Applications installées → Labtec Webcam Notebook → Désinstaller* ;
+- ou double-cliquez sur l'installateur, puis sur **Désinstaller**.
+
+Les deux caméras, les fichiers et les réglages sont supprimés, et la webcam revient à son état d'origine, sans pilote vidéo. Rien ne reste sur l'ordinateur.
+
+### En ligne de commande (administrateur)
+
 ```powershell
-& "C:\Program Files\Labtec Webcam Notebook\LabtecSetup.exe" uninstall
+.\LabtecSetup.exe install      # installer ou mettre à jour
+.\LabtecSetup.exe uninstall    # tout retirer
+.\LabtecSetup.exe status       # état
 ```
 
-La caméra virtuelle est retirée et la webcam revient à son état d'origine, sans pilote vidéo. Le dossier `C:\Program Files\Labtec Webcam Notebook` peut ensuite être supprimé à la main.
+## Les deux caméras
 
-### État
+Le capteur de cette webcam est peu sensible. Le pilote règle lui-même l'exposition plusieurs fois par seconde, d'une façon propre à chaque caméra :
 
-```powershell
-& "C:\Program Files\Labtec Webcam Notebook\LabtecSetup.exe" status
-```
-
-## Les deux rendus d'image
-
-Le capteur de cette webcam est peu sensible. Le pilote règle lui-même l'exposition plusieurs fois par seconde, avec deux préréglages :
-
-| Préréglage | Rendu |
+| Caméra | Fonctionnement |
 |---|---|
-| **Sombre** (par défaut) | Image contrastée et assez sombre, avec un « effet » marqué. La régulation intégrée de la puce reste active. |
-| **Ultra lumineux** | Tout est poussé au maximum : temps de pose long, gain maximal, régulation de la puce coupée. Idéal dans une pièce peu éclairée ; l'image descend vers 6 images/s dans le noir. |
+| **Labtec Webcam - Sombre** | Exposition visant une image assez sombre ; la régulation intégrée de la puce reste active, ce qui donne le rendu contrasté. |
+| **Labtec Webcam - Claire** | Temps de pose long, gain maximal, régulation de la puce coupée. Dans le noir, l'image descend vers 6 images/s. |
 
-**Changer de rendu dans OBS** (sans redémarrer) : clic droit sur la source → *Propriétés* → *Configurer la vidéo* → **Compensation de contre-jour** (*Backlight Comp*) : `0` = Sombre, `1` = Ultra lumineux.
-
-**Changer de rendu sans application** (administrateur, pris en compte à la prochaine ouverture de la caméra) :
-
-```powershell
-& "C:\Program Files\Labtec Webcam Notebook\LabtecSetup.exe" preset ultra
-& "C:\Program Files\Labtec Webcam Notebook\LabtecSetup.exe" preset sombre
-```
+Les deux caméras filment avec **la même webcam** : n'en utilisez qu'**une seule à la fois**. Pour changer, désactivez ou fermez la source qui utilise l'une avant d'ouvrir l'autre (dans OBS : masquer ou supprimer la source, puis choisir l'autre caméra).
 
 ## Réglages
 
-Exposés par l'interface standard Windows (*VideoProcAmp*), visibles dans OBS (*Configurer la vidéo*) et les applications DirectShow / Media Foundation. Ils sont conservés d'une session à l'autre.
+Exposés par l'interface standard Windows (*VideoProcAmp*), visibles dans OBS (*Configurer la vidéo*) et dans les applications DirectShow / Media Foundation. Chaque caméra garde ses propres réglages d'une session à l'autre.
 
 | Réglage | Plage | Défaut |
 |---|---|---|
@@ -87,7 +85,6 @@ Exposés par l'interface standard Windows (*VideoProcAmp*), visibles dans OBS (*
 | Gamma | 1–6 | 4 |
 | Netteté | 0–3 | 2 |
 | Anti-scintillement | 0 = extérieur, 1 = 50 Hz, 2 = 60 Hz | 50 Hz |
-| Compensation de contre-jour | 0 = Sombre, 1 = Ultra lumineux | 0 |
 
 La mise au point se fait à la main en tournant la bague de l'objectif.
 
@@ -101,20 +98,20 @@ La mise au point se fait à la main en tournant la bague de l'objectif.
 ## Limites connues
 
 - **Un port USB à la fois** : WinUSB est attaché à la webcam *sur le port où elle est branchée*. Sur un autre port, relancez `LabtecSetup.exe install`.
-- **Une application à la fois** : fermez l'application qui utilise la caméra avant d'en ouvrir une autre.
-- La caméra reste listée même webcam débranchée (image noire) ; elle reprend toute seule au rebranchement.
-- Une mise à jour (`install`) redémarre le service caméra de Windows : les applications qui filment perdent l'image un instant.
+- **Une seule caméra Labtec à la fois, dans une seule application** : il n'y a qu'une webcam physique. La seconde caméra ouverte reste noire tant que la première filme.
+- Les deux caméras restent listées quand la webcam est débranchée (image noire) ; elles reprennent toutes seules au rebranchement.
+- L'installation et la désinstallation redémarrent le service caméra de Windows : les applications qui filment perdent l'image un instant.
 - Windows 11 requis pour la caméra virtuelle (API `MFCreateVirtualCamera`, build 22000 et plus).
 
 ## Diagnostic
 
-`zcgrab.exe` (administrateur, caméra fermée dans les autres applications) :
+`zcgrab.exe`, fourni dans l'archive `.zip` de la release (administrateur, caméras fermées dans les autres applications) :
 
 ```powershell
 .\zcgrab.exe info                 # descripteurs USB, détection du capteur
 .\zcgrab.exe diag                 # détection complète + relecture des registres du capteur
 .\zcgrab.exe snap photo.jpg 30    # enregistre la 30e image et mesure les images/s
-.\zcgrab.exe ae 1                 # trace l'exposition automatique (0 Sombre, 1 Ultra lumineux)
+.\zcgrab.exe ae 1                 # trace l'exposition automatique (0 Sombre, 1 Claire)
 ```
 
 ## Fonctionnement
@@ -131,7 +128,7 @@ LabtecVcam.dll, chargée par le service caméra Windows (Frame Server)
    ├─ décodage WIC → NV12 640×480 à 30 i/s
    └─ réglages VideoProcAmp (IKsControl)
    │
-Caméra virtuelle Windows « Labtec Webcam Notebook » → toutes les applications
+Caméras virtuelles Windows « Labtec Webcam - Sombre » et « Labtec Webcam - Claire » → toutes les applications
 ```
 
 | Fichier | Rôle |
@@ -147,7 +144,7 @@ Caméra virtuelle Windows « Labtec Webcam Notebook » → toutes les applicatio
 ### Mesures faites sur le matériel
 
 - Temps de trame du capteur (registres `0x04/0x05`) : stable jusqu'à 1300 ; à partir d'environ 1600, la puce cesse d'envoyer des images.
-- La régulation intégrée de la puce (registre `0x180`, bit `0x40`) réécrit l'exposition du capteur environ 2 secondes après le démarrage. Elle reste active en *Sombre* et est coupée en *Ultra lumineux*.
+- La régulation intégrée de la puce (registre `0x180`, bit `0x40`) réécrit l'exposition du capteur environ 2 secondes après le démarrage. Elle reste active dans la caméra *Sombre* et coupée dans la caméra *Claire*.
 - Le gain global du capteur (registre `0x10`, 0–31) éclaircit peu ; le temps de pose est le levier principal.
 
 ## Compiler
@@ -159,7 +156,7 @@ cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
 ```
 
-Résultat dans `build\Release\` : `LabtecSetup.exe`, `LabtecVcam.dll`, `zcgrab.exe` (runtime C++ statique, aucun redistribuable à installer).
+Résultat dans `build\bin\` : `LabtecSetup.exe`, qui contient `LabtecVcam.dll` (c'est le seul fichier à distribuer), ainsi que `LabtecVcam.dll` et `zcgrab.exe`. Le runtime C++ est statique : aucun redistribuable à installer.
 
 ## Crédits et licence
 
@@ -175,8 +172,6 @@ Logitech et Labtec sont des marques de leurs propriétaires respectifs. Ce proje
 
 ## English summary
 
-Free user-mode driver for the **Labtec Webcam Notebook** (USB `046D:08AA`, Vimicro ZC030x bridge, PAS202B sensor) on 64-bit Windows 11. It binds Microsoft's signed inbox **WinUSB** driver to the camera (no kernel code, no test signing, Secure Boot/HVCI stay on). It then exposes the camera to every application as a Windows virtual camera named "Labtec Webcam Notebook".
+Free user-mode driver for the **Labtec Webcam Notebook** (USB `046D:08AA`, Vimicro ZC030x bridge, PAS202B sensor) on 64-bit Windows 11. It binds Microsoft's signed inbox **WinUSB** driver to the camera (no kernel code, no test signing, Secure Boot/HVCI stay on). It then exposes the webcam to every application as two Windows virtual cameras: "Labtec Webcam - Sombre" (contrasted, darker) and "Labtec Webcam - Claire" (maximum brightness). Use one of them at a time.
 
-Two picture presets are available: *Sombre* (contrasted, default) and *Ultra lumineux* (maximum brightness). Switch with the *Backlight Compensation* control (0/1) or `LabtecSetup preset sombre|ultra`.
-
-Install: run `LabtecSetup.exe install` as administrator. Remove: `LabtecSetup.exe uninstall`. Licensed under GPL-2.0-or-later.
+Install: download `LabtecWebcamNotebook-Setup-1.1.0.exe` from Releases, double-click it, accept the Windows prompt, then click *Installer*. Remove it from *Settings → Apps* like any other program. Licensed under GPL-2.0-or-later.

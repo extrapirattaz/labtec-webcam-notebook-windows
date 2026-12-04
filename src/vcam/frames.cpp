@@ -10,7 +10,7 @@
 
 namespace {
 
-const wchar_t kRegKey[] = L"Software\\LabtecWebcamNotebook";
+const wchar_t* const kRegKeys[] = {L"Software\\LabtecWebcamNotebook\\Sombre", L"Software\\LabtecWebcamNotebook\\Claire"};
 constexpr ULONGLONG kStaleMs = 1500;     // no frame for this long -> show black
 constexpr DWORD kRetryMs = 2000;         // reconnection attempt period
 constexpr DWORD kAeMs = 250;             // auto exposure period
@@ -28,10 +28,12 @@ int Load(HKEY k, const wchar_t* name, int def, int lo, int hi) {
 
 }  // namespace
 
-FrameProvider::FrameProvider() {
+FrameProvider::FrameProvider(int preset) {
     FillBlack(nv12_);
+    settings_.preset = std::clamp(preset, 0, 1);
+    regKey_ = kRegKeys[settings_.preset];
     HKEY k;
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, kRegKey, 0, KEY_READ, &k) == ERROR_SUCCESS) {
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, regKey_.c_str(), 0, KEY_READ, &k) == ERROR_SUCCESS) {
         settings_.brightness = Load(k, L"Brightness", 128, 0, 255);
         settings_.contrast = Load(k, L"Contrast", 128, 0, 255);
         settings_.gamma = Load(k, L"Gamma", 4, 1, 6);
@@ -39,7 +41,6 @@ FrameProvider::FrameProvider() {
         settings_.lightFreq = Load(k, L"PowerLineFrequency", 1, 0, 2);
         settings_.autogain = Load(k, L"AutoGain", 1, 0, 1) != 0;
         settings_.quality = Load(k, L"Quality", 1, 0, 2);
-        settings_.preset = Load(k, L"Preset", 0, 0, 1);
         RegCloseKey(k);
     }
 }
@@ -174,11 +175,12 @@ void FrameProvider::SetSettings(const ZcSettings& s) {
     }
     cv_.notify_all();
     HKEY k;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, kRegKey, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr) != ERROR_SUCCESS) return;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, regKey_.c_str(), 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr) != ERROR_SUCCESS)
+        return;
     const std::pair<const wchar_t*, DWORD> vals[] = {
         {L"Brightness", s.brightness}, {L"Contrast", s.contrast},        {L"Gamma", s.gamma},
         {L"Sharpness", s.sharpness},   {L"PowerLineFrequency", s.lightFreq}, {L"AutoGain", s.autogain ? 1u : 0u},
-        {L"Quality", s.quality},       {L"Preset", s.preset}};
+        {L"Quality", s.quality}};
     for (const auto& [name, v] : vals) RegSetValueExW(k, name, 0, REG_DWORD, reinterpret_cast<const BYTE*>(&v), sizeof(v));
     RegCloseKey(k);
 }

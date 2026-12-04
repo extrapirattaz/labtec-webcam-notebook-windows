@@ -25,7 +25,7 @@ struct ZcSettings {
     int lightFreq = 1;     // 0 = off (outdoor), 1 = 50 Hz, 2 = 60 Hz
     bool autogain = true;
     int quality = 1;       // 0..2 -> JPEG 50 / 75 / 87
-    int preset = 0;        // auto exposure preset: 0 = Sombre (contrasted look), 1 = Ultra lumineux (pushed to the max)
+    int preset = 0;        // auto exposure preset: 0 = camera Sombre (contrasted look), 1 = camera Claire, "ultra lumineux" (pushed to the max)
 };
 
 class ZcCamera {

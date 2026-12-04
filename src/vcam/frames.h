@@ -8,6 +8,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <mutex>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -18,7 +19,7 @@ constexpr UINT kVcamHeight = 480;
 
 class FrameProvider {
 public:
-    FrameProvider();
+    explicit FrameProvider(int preset);  // 0 = camera "Sombre", 1 = camera "Claire"
     ~FrameProvider();
     void Start();
     void Stop();
@@ -31,6 +32,7 @@ private:
     void Supervise();
     bool Decode(const std::vector<uint8_t>& jpeg);
 
+    std::wstring regKey_;             // per camera, so each one keeps its own settings
     ZcCamera cam_;
     std::thread thread_;
     std::mutex m_;
