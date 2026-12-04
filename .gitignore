@@ -1,0 +1,17 @@
+# Build output
+/build/
+/out/
+/dist/
+*.zip
+
+# Captures produced by zcgrab (never commit pictures)
+*.jpg
+*.jpeg
+*.png
+*.bmp
+*.log
+
+# Editors
+/.vs/
+/.vscode/
+*.user
