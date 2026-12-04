@@ -331,24 +331,15 @@ int InstallFiles() {
     return 0;
 }
 
-// A running program cannot delete itself. A hidden command prompt deletes it, then the empty folder, as
-// soon as it has exited (it retries for up to 10 minutes, the time the last window stays open).
-// Not MOVEFILE_DELAY_UNTIL_REBOOT: a reinstall before the restart would lose its files.
-void DeleteAfterExit(const fs::path& exe, const fs::path& dir) {
-    const std::wstring e = exe.wstring(), d = dir.wstring();
-    std::wstring cmd = L"cmd.exe /d /s /c \"for /l %i in (1,1,600) do (del /f /q \"" + e + L"\" 2>nul & if not exist \"" + e +
-                       L"\" (rd \"" + d + L"\" & exit) & ping -n 2 127.0.0.1 >nul)\"";
-    wchar_t sys[MAX_PATH];
-    GetSystemDirectoryW(sys, MAX_PATH);  // the prompt must not sit in the folder it deletes
-    STARTUPINFOW si{sizeof(si)};
-    PROCESS_INFORMATION pi{};
-    if (CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, sys, &si, &pi)) {
-        CloseHandle(pi.hThread);
-        CloseHandle(pi.hProcess);
-        return;
-    }
-    DeleteOrSchedule(exe);
-    MoveFileExW(dir.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
+// A running program cannot be deleted, but it can be moved: it goes to the Windows temporary folder and is
+// deleted there at the next restart. The install folder can then go at once, and a reinstall before the
+// restart keeps its files (a delete-at-restart in the install folder would remove them).
+void MoveSelfToTemp(const fs::path& exe) {
+    wchar_t win[MAX_PATH];
+    GetWindowsDirectoryW(win, MAX_PATH);  // same volume as Program Files: a move, not a copy
+    const fs::path tmp = fs::path(win) / L"Temp" / (L"LabtecSetup." + std::to_wstring(GetTickCount64()) + L".old");
+    if (MoveFileExW(exe.c_str(), tmp.c_str(), 0)) MoveFileExW(tmp.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
+    else DeleteOrSchedule(exe);
 }
 
 int UninstallFiles() {
@@ -361,14 +352,17 @@ int UninstallFiles() {
     GetModuleFileNameW(nullptr, self, MAX_PATH);
     std::error_code ec;
     if (fs::exists(dir, ec)) {
-        bool selfInside = false;
-        for (const auto& e : fs::directory_iterator(dir, ec)) {
-            if (!e.is_regular_file(ec)) continue;
-            if (fs::equivalent(e.path(), self, ec)) selfInside = true;
-            else DeleteOrSchedule(e.path());
+        std::vector<fs::path> files;  // collected first: moving a file while iterating the folder is unsafe
+        for (const auto& e : fs::directory_iterator(dir, ec))
+            if (e.is_regular_file(ec)) files.push_back(e.path());
+        for (const auto& f : files) {
+            if (fs::equivalent(f, self, ec)) MoveSelfToTemp(f);
+            else DeleteOrSchedule(f);
         }
-        if (selfInside) DeleteAfterExit(self, dir);
-        else if (!RemoveDirectoryW(dir.c_str())) MoveFileExW(dir.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
+        if (!RemoveDirectoryW(dir.c_str())) {
+            MoveFileExW(dir.c_str(), nullptr, MOVEFILE_DELAY_UNTIL_REBOOT);
+            g_rebootPending = true;
+        }
         Say("Fichiers : %s\n", g_rebootPending ? "certains supprimes au prochain redemarrage" : "supprimes");
     }
     RegDeleteTreeW(HKEY_USERS, kSettingsKey);
