@@ -1,25 +1,25 @@
-# Historique
+# Changelog
 
 ## 1.1.0 — 2026-12-04
 
-Installation en un double-clic et deux caméras.
+One double-click install and two cameras.
 
-- **Deux caméras** pour la même webcam : « Labtec Webcam - Sombre » (rendu contrasté de la 1.0.0) et « Labtec Webcam - Claire » (tout poussé au maximum). Chacune garde ses propres réglages.
-- **Installateur en un seul fichier** (`LabtecWebcamNotebook-Setup-1.1.0.exe`) : double-clic, puis *Installer*. La DLL de la caméra est intégrée à l'exe.
-- Une fenêtre au double-clic propose *Installer*, *Réinstaller* ou *Désinstaller*.
-- Entrée « Labtec Webcam Notebook » dans *Paramètres → Applications*, pour désinstaller comme n'importe quel programme.
-- La désinstallation retire tout : caméras, fichiers, dossier, réglages, WinUSB (y compris sur les autres ports USB). La webcam revient à son état d'origine sans avoir à la rebrancher.
-- La mise à jour depuis la 1.0.0 remplace l'ancienne caméra « Labtec Webcam Notebook ».
-- Retiré : le choix du préréglage par « Compensation de contre-jour » et la commande `preset`, remplacés par les deux caméras.
+- **Two cameras** for the same webcam: "Labtec Webcam - Sombre" (the contrasted image of 1.0.0) and "Labtec Webcam - Claire" (everything pushed to the maximum). Each keeps its own settings.
+- **Single-file installer** (`LabtecWebcamNotebook-Setup-1.1.0.exe`): double-click, then *Installer*. The camera DLL is embedded in the exe.
+- A window opened by double-click offers *Installer* (install), *Réinstaller* (reinstall) or *Désinstaller* (uninstall).
+- "Labtec Webcam Notebook" entry in *Settings → Apps*, to uninstall like any other program.
+- Uninstalling removes everything: cameras, files, folder, settings, WinUSB (including on other USB ports). The webcam returns to its original state without being unplugged.
+- Upgrading from 1.0.0 replaces the old "Labtec Webcam Notebook" camera.
+- Removed: preset selection through "backlight compensation" and the `preset` command, replaced by the two cameras.
 
 ## 1.0.0 — 2026-12-04
 
-Première version.
+First version.
 
-- Connexion par le pilote WinUSB de Microsoft (aucun pilote noyau, aucune désactivation de la sécurité).
-- Initialisation Vimicro ZC030x + PAS202B, flux JPEG 640 × 480.
-- Caméra virtuelle Windows 11 « Labtec Webcam Notebook », visible par les applications Media Foundation et DirectShow.
-- Exposition automatique logicielle, deux préréglages : Sombre et Ultra lumineux.
-- Réglages VideoProcAmp : luminosité, contraste, gamma, netteté, anti-scintillement, préréglage.
-- Reconnexion automatique après débranchement.
-- Installateur `LabtecSetup.exe` (install, uninstall, status, preset) et outil de diagnostic `zcgrab.exe`.
+- Connection through Microsoft's WinUSB driver (no kernel driver, no security feature disabled).
+- Vimicro ZC030x + PAS202B initialisation, 640 × 480 JPEG stream.
+- Windows 11 virtual camera "Labtec Webcam Notebook", visible to Media Foundation and DirectShow applications.
+- Software auto exposure with two presets: dark and ultra bright.
+- VideoProcAmp settings: brightness, contrast, gamma, sharpness, anti-flicker, preset.
+- Automatic reconnection after unplugging.
+- `LabtecSetup.exe` installer (install, uninstall, status, preset) and `zcgrab.exe` diagnostic tool.
